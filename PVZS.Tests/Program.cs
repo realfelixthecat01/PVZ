@@ -7,6 +7,7 @@ using System.Net.Http.Json;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
+using PVZ.Catalog;
 using PVZ.Core;
 
 // Интеграционные тесты клиента PVZ.Core против настоящего сервера pvz-server (Node.js,
@@ -159,6 +160,80 @@ try
         mixedLoaded.Tasks[2].Blanks[0].AcceptedAnswers.Count == 1,
         "Новые типы заданий переживают сохранение в .pvz");
     Require(TaskbookScoring.GetDocumentMaxScore(mixedLoaded) == 90, "Максимумы новых заданий сходятся в сумме");
+
+    // ---- сборщики задачников и новые сборники каталога ----
+
+    var fluentPath = Path.Combine(tempRoot, "fluent.pvz");
+    TaskbookCollectionBuilder.Create(TaskbookCatalogSubjects.Informatics, 9)
+        .WithCompilers(TaskbookCompilerFlags.Python)
+        .AddCodeTests("Сумма двух чисел", [new TestCaseSeed("2\n3", "5", ShowToStudent: true, Points: 20)], bonusPoints: 5)
+        .AddFillBlanks("В байте _ бит.", ["8"], pointsPerBlank: 10, bonusPoints: 5)
+        .AddChoice("Выберите языки программирования", [
+            new ChoiceOptionSeed("Python", true, 15),
+            new ChoiceOptionSeed("HTML", false, 15),
+        ], bonusPoints: 5)
+        .AddMatching("Расширения", [
+            new MatchPairSeed(".py", "Python", 10),
+            new MatchPairSeed(".pas", "Pascal", 10),
+        ], bonusPoints: 5)
+        .AddShortAnswer("Сколько бит в байте?", "8|восемь", points: 15, bonusPoints: 5)
+        .SavePackage(fluentPath, "builder-pass");
+
+    var fluentLoaded = TaskbookPackageIO.Load(fluentPath);
+    Require(
+        fluentLoaded.Tasks.Count == 5 &&
+        fluentLoaded.AllowedCompilers == TaskbookCompilerFlags.Python &&
+        PasswordUtil.Verify("builder-pass", fluentLoaded.TeacherPasswordHash, fluentLoaded.TeacherPasswordSalt) &&
+        TaskbookScoring.GetDocumentMaxScore(fluentLoaded) == 105,
+        "Текучий сборщик TaskbookDocumentBuilder собирает все 5 типов заданий в .pvz");
+
+    var badBlanks = false;
+    try
+    {
+        TaskbookCollectionBuilder.Create(TaskbookCatalogSubjects.English, 5)
+            .AddFillBlanks("One _ two _.", ["only-one"])
+            .Build("p");
+    }
+    catch (InvalidDataException)
+    {
+        badBlanks = true;
+    }
+    Require(badBlanks, "Сборщик отклоняет несовпадение числа пропусков и ответов");
+
+    var badChoice = false;
+    try
+    {
+        TaskbookCollectionBuilder.Create(TaskbookCatalogSubjects.English, 5)
+            .AddChoice("Без верного", [new ChoiceOptionSeed("A", false), new ChoiceOptionSeed("B", false)])
+            .Build("p");
+    }
+    catch (InvalidDataException)
+    {
+        badChoice = true;
+    }
+    Require(badChoice, "Сборщик отклоняет выбор ответа без верного варианта");
+
+    var seededDir = Path.Combine(tempRoot, "catalog-seed-check");
+    var allEntries = CatalogSeeder.AllCollections();
+    var uniquePaths = allEntries
+        .Select(e => $"{e.Subject}/{e.ClassNumber}/{e.FileName}")
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .Count();
+    Require(uniquePaths == allEntries.Count && allEntries.Count == CatalogSeeder.TotalCollections,
+        "Все сборники каталога имеют уникальные пути");
+    Require(CatalogSeeder.Ensure(seededDir, "seed-pass") == CatalogSeeder.TotalCollections,
+        "CatalogSeeder собирает все стандартные и интерактивные сборники");
+
+    var sampleCodeBook = TaskbookPackageIO.Load(
+        Path.Combine(seededDir, TaskbookCatalogSubjects.Informatics, "8", "informatics-08-linear-code.pvz"));
+    var sampleEnglishBook = TaskbookPackageIO.Load(
+        Path.Combine(seededDir, TaskbookCatalogSubjects.English, "6", "english-06-irregular-verbs-match.pvz"));
+    Require(
+        sampleCodeBook.Tasks.Any(t => t.Kind == TaskbookTaskKind.CodeTests) &&
+        sampleEnglishBook.Tasks.Any(t => t.Kind == TaskbookTaskKind.Matching) &&
+        sampleEnglishBook.Tasks.Any(t => t.Kind == TaskbookTaskKind.Choice) &&
+        sampleEnglishBook.Tasks.Any(t => t.Kind == TaskbookTaskKind.ShortAnswer),
+        "Новые интерактивные сборники по информатике и английскому читаются из .pvz");
 
     // ---- сборка задачника одним .exe ----
 

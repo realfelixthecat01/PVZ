@@ -27,35 +27,14 @@ public static class FillBlankCollectionBuilder
             Tasks = new List<TaskbookTaskDto>(),
         };
 
-        foreach (var taskSeed in seed.Tasks)
+        for (var index = 0; index < seed.Tasks.Length; index++)
         {
-            var blankCount = FillBlankRules.CountBlanks(taskSeed.Text);
-            if (blankCount != taskSeed.Answers.Length)
-            {
-                throw new InvalidDataException(
-                    $"Сборник «{seed.FileName}»: в тексте {blankCount} пропусков, а ответов {taskSeed.Answers.Length}.");
-            }
-
-            var task = new TaskbookTaskDto
-            {
-                Kind = TaskbookTaskKind.FillInBlanks,
-                Description = taskSeed.Text,
-                BonusPointsForAllTests = 10,
-            };
-
-            foreach (var rawAnswer in taskSeed.Answers)
-            {
-                var (answer, extraVariants) = FillBlankRules.SplitAnswerVariants(rawAnswer);
-                task.Blanks.Add(new FillBlankDto
-                {
-                    Answer = answer,
-                    AcceptedAnswers = extraVariants.ToList(),
-                    Points = 10,
-                    ShowToStudent = true,
-                });
-            }
-
-            document.Tasks.Add(task);
+            var taskSeed = seed.Tasks[index];
+            document.Tasks.Add(TaskbookCollectionBuilder.BuildFillInBlanksTask(
+                seed.FileName,
+                index + 1,
+                taskSeed.Text,
+                taskSeed.Answers));
         }
 
         return document;
