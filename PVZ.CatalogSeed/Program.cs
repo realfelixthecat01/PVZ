@@ -24,25 +24,13 @@ public static class Program
         Console.WriteLine($"Папка каталога: {outputRoot}");
 
         // Консольный режим всегда перезаписывает сборники, чтобы обновить их содержимое.
-        foreach (var subject in new[]
-                 {
-                     TaskbookCatalogSubjects.Math,
-                     TaskbookCatalogSubjects.English,
-                     TaskbookCatalogSubjects.Informatics,
-                 })
+        foreach (var subject in TaskbookCatalogSubjects.All)
         {
-            var displayName = TaskbookCatalogSubjects.All
-                .First(item => item.Id == subject).DisplayName;
-            var seeds = subject switch
-            {
-                TaskbookCatalogSubjects.Math => MathCollections.Build(),
-                TaskbookCatalogSubjects.English => EnglishCollections.Build(),
-                _ => InformaticsCollections.Build(),
-            };
+            var entries = CatalogSeeder.GetCollections(subject.Id);
             Console.WriteLine();
-            Console.WriteLine($"{displayName}:");
-            foreach (var seed in seeds)
-                Console.WriteLine($"  {seed.ClassNumber} класс · {seed.Title} → {seed.FileName}");
+            Console.WriteLine($"{subject.DisplayName}:");
+            foreach (var entry in entries)
+                Console.WriteLine($"  {entry.ClassNumber} класс · {entry.Title} → {entry.FileName}");
         }
 
         var created = CatalogSeeder.Ensure(outputRoot, teacherPassword, overwrite: true);
