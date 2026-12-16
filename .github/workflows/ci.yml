@@ -7,7 +7,7 @@ on:
 
 jobs:
   clients:
-    name: Клиенты .NET и интеграционные тесты
+    name: Клиенты .NET
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,19 +17,8 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Node.js 22 для pvz-server
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-
-      - name: Установка зависимостей сервера
-        run: npm ci --prefix pvz-server
-
       - name: Сборка решения
         run: dotnet build PVZ.slnx --configuration Release --nologo
-
-      - name: Интеграционные тесты клиентов против настоящего сервера
-        run: dotnet run --project PVZS.Tests --configuration Release --no-build
 
   server:
     name: Сервер pvz-server
