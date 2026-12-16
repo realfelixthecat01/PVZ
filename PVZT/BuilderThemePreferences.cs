@@ -19,8 +19,10 @@ internal sealed record BuilderThemeSettings(BuilderThemeMode Mode, int AccentArg
 
 internal static class BuilderThemePreferences
 {
-    private static readonly string SettingsPath =
-        Path.Combine(Application.UserAppDataPath, "theme.json");
+    private static readonly string SettingsPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        "PVZ",
+        "theme.json");
 
     public static BuilderThemeSettings Load(out string? warning)
     {
